@@ -6,24 +6,21 @@ import {
   gameStateAtom,
   settingsAtom,
   worldAtom,
-  selectedLocations,
+  consumeLocationAtom,
   playerAtom,
+  playerActionsAtom,
 } from './state'
 import CanvasHelper from './utils/CanvasHelper'
 import IntroductionModal from './components/IntroductionModal'
-import GameInfo from './components/GameInfo'
 import GameOverModal from './components/GameOverModal'
 
 const Container = styled.div`
   width: 100%;
   height: 100vh;
-  display: grid;
-  grid-template-columns: 1fr 1fr 1fr;
-  ${({ singleColumn }) => singleColumn && 'grid-template-columns: 1fr;'}
 
   > canvas {
-    margin-top: 16px;
-    margin-left: 16px;
+    display: block;
+    margin: 16px auto;
   }
 `
 
@@ -38,30 +35,12 @@ const Canvas = () => {
   const settings = useAtomValue(settingsAtom)
   const player = useAtomValue(playerAtom)
   const [hovered, setHovered] = useState(null)
-  const pushSelected = useSetAtom(selectedLocations)
-  const selections = useAtomValue(selectedLocations)
-  const [suppressLastHoverX, setSuppressLastHoverX] = useState(false)
-  const suppressTimerRef = useRef(null)
+  const consumeLocation = useSetAtom(consumeLocationAtom)
 
   useEffect(() => {
     if (state !== 'RUNNING') return
-    canvasHelper?.draw(
-      cells,
-      player,
-      settings,
-      hovered,
-      selections,
-      suppressLastHoverX
-    )
-  }, [
-    canvasHelper,
-    cells,
-    player,
-    settings,
-    hovered,
-    selections,
-    suppressLastHoverX,
-  ])
+    canvasHelper?.draw(cells, player, settings, hovered)
+  }, [canvasHelper, cells, player, settings, hovered])
 
   // translate mouse position to grid cell
   const getCellFromEvent = useCallback(
@@ -107,35 +86,11 @@ const Canvas = () => {
     (e) => {
       const cell = getCellFromEvent(e)
       if (cell && cells[cell.y] && cells[cell.y][cell.x]?.type === 'location') {
-        // placeholder click handler
-        // eslint-disable-next-line no-console
-        console.log('Location clicked:', cell)
-        // determine action based on current selections
-        const idx = selections.findIndex(
-          (p) => p.x === cell.x && p.y === cell.y
-        )
-
-        if (idx >= 0 && idx === selections.length - 1) {
-          // undo last
-          pushSelected((prev) => prev.slice(0, -1))
-          setSuppressLastHoverX(false)
-        } else if (idx >= 0) {
-          // truncate from clicked
-          pushSelected((prev) => prev.slice(0, idx))
-          setSuppressLastHoverX(false)
-        } else {
-          // add new selection and suppress hover X briefly to avoid confusion
-          pushSelected((prev) => [...prev, cell])
-          setSuppressLastHoverX(true)
-          if (suppressTimerRef.current) clearTimeout(suppressTimerRef.current)
-          suppressTimerRef.current = setTimeout(() => {
-            setSuppressLastHoverX(false)
-            suppressTimerRef.current = null
-          }, 450)
-        }
+        // Move player to location and consume it
+        consumeLocation(cell)
       }
     },
-    [cells, getCellFromEvent, pushSelected, selections]
+    [cells, getCellFromEvent, consumeLocation]
   )
 
   const size = Math.min(window.innerHeight, window.innerWidth) - 32
@@ -152,13 +107,28 @@ const Canvas = () => {
   )
 }
 
+const DebugShowActions = () => {
+  const actions = useAtomValue(playerActionsAtom)
+
+  return (
+    <div>
+      <h3>Player Actions</h3>
+      <ul>
+        {actions.map((action, index) => (
+          <li key={index}>{JSON.stringify(action)}</li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
 const App = () => {
   return (
     <>
       <Container>
         <Canvas />
-        <GameInfo />
       </Container>
+      <DebugShowActions />
       <GenerateWorld />
       <IntroductionModal />
       <GameOverModal />

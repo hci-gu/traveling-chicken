@@ -1,5 +1,3 @@
-// Simple color helpers to convert HEX -> HSL and build CSS hsl()
-const clamp = (v, min, max) => Math.max(min, Math.min(max, v))
 const hexToRgb = (hex) => {
   if (!hex) return null
   let h = hex.replace('#', '')
@@ -16,44 +14,7 @@ const hexToRgb = (hex) => {
     b: num & 255,
   }
 }
-const rgbToHsl = (r, g, b) => {
-  r /= 255
-  g /= 255
-  b /= 255
-  const max = Math.max(r, g, b),
-    min = Math.min(r, g, b)
-  let h, s
-  const l = (max + min) / 2
-  if (max === min) {
-    h = s = 0
-  } else {
-    const d = max - min
-    s = l > 0.5 ? d / (2 - max - min) : d / (max + min)
-    switch (max) {
-      case r:
-        h = (g - b) / d + (g < b ? 6 : 0)
-        break
-      case g:
-        h = (b - r) / d + 2
-        break
-      default:
-        h = (r - g) / d + 4
-    }
-    h /= 6
-  }
-  return {
-    h: Math.round(h * 360),
-    s: Math.round(s * 100),
-    l: Math.round(l * 100),
-  }
-}
-const hexToHsl = (hex) => {
-  const rgb = hexToRgb(hex)
-  if (!rgb) return { h: 210, s: 10, l: 50 }
-  return rgbToHsl(rgb.r, rgb.g, rgb.b)
-}
-const hslToCss = (h, s, l) =>
-  `hsl(${Math.round(h)}, ${Math.round(s)}%, ${Math.round(l)}%)`
+const rgbToCss = (r, g, b) => `rgb(${r}, ${g}, ${b})`
 
 class CanvasHelper {
   constructor(canvasRef) {
@@ -80,7 +41,7 @@ class CanvasHelper {
     )
     this.drawWorld(cells, player.pos, settings)
     // draw faint grid lines above world tiles
-    this.drawGrid(settings.size)
+    // this.drawGrid(settings.size)
     // fade selected locations so arrows stand out
     if (Array.isArray(selectedLocations) && selectedLocations.length > 0) {
       this.drawSelectedFade(cells, selectedLocations)
@@ -154,57 +115,16 @@ class CanvasHelper {
       for (let x = 0; x < size; x++) {
         if (cells[y][x].type === 'location') {
           const cell = cells[y][x]
-          const base = hexToHsl(cell.color || '#6b7280') // fallback slate-500
-          // Build a light background and darker text variant
-          const bgS = clamp(Math.round(base.s * 0.45), 20, 55)
-          const bgL = clamp(base.l + 35, 78, 92)
-          const textS = clamp(Math.round(Math.max(base.s, 40)), 40, 85)
-          const textL = clamp(base.l - 25, 18, 35)
-          const bgCss = hslToCss(base.h, bgS, bgL)
-          const textCss = hslToCss(base.h, textS, textL)
+          const rgb = hexToRgb(cell.color || '#6b7280') // fallback slate-500
+          const textCss = rgbToCss(rgb.r, rgb.g, rgb.b)
 
-          ctx.fillStyle = bgCss
-          ctx.fillRect(x * cellSize, y * cellSize, cellSize, cellSize)
-          // draw label centered if available
-          if (cell.label) {
-            ctx.save()
-            ctx.fillStyle = textCss
-            ctx.font = `${Math.floor(cellSize * 0.6)}px sans-serif`
-            ctx.textAlign = 'center'
-            ctx.textBaseline = 'middle'
-            ctx.fillText(
-              cell.label,
-              x * cellSize + cellSize / 2,
-              y * cellSize + cellSize / 2
-            )
-            ctx.restore()
-          }
-        } else {
-          const item = cells[y][x].item
-          if (item === 'food') {
-            // draw food as slightly smaller than the cell size with borderRadius
-            ctx.fillStyle = '#4caf50'
-            ctx.beginPath()
-            ctx.roundRect(
-              x * cellSize + 1,
-              y * cellSize + 1,
-              cellSize - 2,
-              cellSize - 2,
-              4
-            )
-            ctx.fill()
-          } else if (item === 'water') {
-            ctx.fillStyle = '#2196f3'
-            ctx.beginPath()
-            ctx.roundRect(
-              x * cellSize + 1,
-              y * cellSize + 1,
-              cellSize - 2,
-              cellSize - 2,
-              4
-            )
-            ctx.fill()
-          }
+          ctx.fillStyle = textCss
+          ctx.fillRect(
+            x * cellSize + 1,
+            y * cellSize + 1,
+            cellSize - 2,
+            cellSize - 2
+          )
         }
       }
     }

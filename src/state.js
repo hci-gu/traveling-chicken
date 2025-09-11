@@ -9,8 +9,8 @@ export const selectedLocations = atom([])
 export const sessionNumberAtom = atomWithStorage('sessionNumber', 0)
 
 export const settingsAtom = atomWithStorage('settings', {
-  size: 16,
-  locationCount: 10,
+  size: 8,
+  locationCount: 8,
 })
 
 export const gameStateAtom = atom('INIT')
@@ -25,8 +25,11 @@ export const updateGameStateAtom = atom(null, (get, set, state) => {
       break
     case 'RUNNING':
       set(randomAtom, sessionNumber)
-      set(playerAtom, defaultPlayerState(settings, prng))
-      set(playerActionsAtom, [])
+      const newPlayerState = defaultPlayerState(settings, prng)
+      set(playerAtom, newPlayerState)
+      set(playerActionsAtom, [
+        { type: 'init', pos: newPlayerState.pos, timestamp: Date.now() },
+      ])
       // Reset selected locations when starting/restarting a run
       set(selectedLocations, [])
       set(gameStateAtom, state)
@@ -64,6 +67,52 @@ export const playerAtom = atom({
 })
 
 export const worldAtom = atom([[]])
+export const consumeLocationAtom = atom(null, (get, set, pos) => {
+  if (!pos) return
+  const cells = get(worldAtom)
+  const settings = get(settingsAtom)
+  const { x, y } = pos
+  if (
+    x == null ||
+    y == null ||
+    x < 0 ||
+    y < 0 ||
+    x >= settings.size ||
+    y >= settings.size ||
+    !cells[y] ||
+    !cells[y][x] ||
+    cells[y][x].type !== 'location'
+  ) {
+    return
+  }
+
+  // Move player
+  const player = get(playerAtom)
+  set(playerAtom, { ...player, pos: { x, y } })
+  // Consume the location (set to empty)
+  const newCells = cells.map((row, yy) =>
+    row.map((cell, xx) => (yy === y && xx === x ? { type: 'empty' } : cell))
+  )
+  set(playerActionsAtom, (actions) => [
+    ...actions,
+    { type: 'location', pos: { x, y }, timestamp: Date.now() },
+  ])
+  set(worldAtom, newCells)
+
+  // If no locations remain, end the game automatically
+  setTimeout(() => {
+    const remaining = newCells.reduce((acc, row) => {
+      if (!row) return acc
+      return (
+        acc +
+        row.reduce((a, cell) => a + (cell?.type === 'location' ? 1 : 0), 0)
+      )
+    }, 0)
+    if (remaining === 0) {
+      set(updateGameStateAtom, 'GAME_OVER')
+    }
+  }, 10)
+})
 
 export const generateWorldAtom = atom(null, (get, set, _) => {
   const playerPos = get(playerAtom).pos
@@ -99,18 +148,10 @@ export const generateWorldAtom = atom(null, (get, set, _) => {
     locations.push({ x, y })
   }
 
-  // Assign labels A, B, C... to locations in discovery order and colors from a palette
-  const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
-  const colors = [
-    ...palettes[Math.floor(prng() * palettes.length)],
-    ...palettes[Math.floor(prng() * palettes.length)],
-  ]
-  locations.forEach(({ x, y }, idx) => {
-    const color = colors[idx % colors.length] || '#040F16'
+  locations.forEach(({ x, y }) => {
     cells[y][x] = {
       type: 'location',
-      label: letters[idx] || String(idx + 1),
-      color,
+      color: '#B0DB43',
     }
   })
 
