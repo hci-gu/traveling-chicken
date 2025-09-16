@@ -1,4 +1,4 @@
-import { useAtom, useAtomValue } from 'jotai'
+import { useAtom, useAtomValue, useSetAtom } from 'jotai'
 import { useEffect } from 'react'
 import {
   gameStateAtom,
@@ -8,6 +8,8 @@ import {
   selectedLocations,
   sessionNumberAtom,
   settingsAtom,
+  worldAtom,
+  updateGameStateAtom,
 } from '../state'
 import * as analytics from '../utils/analytics'
 
@@ -17,6 +19,12 @@ const TrackGameSession = () => {
   const settings = useAtomValue(settingsAtom)
   const [_, setPlayerActions] = useAtom(playerActionsAtom)
   const playerId = useAtomValue(playerIdAtom)
+  const setPlayerId = useSetAtom(playerIdAtom)
+  const setSessionNumber = useSetAtom(sessionNumberAtom)
+  const setSelectedLocations = useSetAtom(selectedLocations)
+  const setWorld = useSetAtom(worldAtom)
+  const setPlayer = useSetAtom(playerAtom)
+  const setGameState = useSetAtom(updateGameStateAtom)
 
   useEffect(() => {
     if (state === 'GAME_OVER') {
@@ -44,7 +52,15 @@ const TrackGameSession = () => {
           settings,
           sessionNumber,
         })
-        return []
+        // Clear actions after tracking
+        const nextActions = []
+
+        // If the user has completed the 6 predefined boards (sessionNumber >= 7)
+        // we now show a thank-you message in the GameOverModal instead of
+        // instantly resetting progress here. Reset is handled by the modal's
+        // Restart button for better UX.
+
+        return nextActions
       })
     }
   }, [state, settings, playerId])

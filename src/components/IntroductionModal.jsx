@@ -6,53 +6,49 @@ import {
   Modal,
   Space,
   Title,
+  NumberInput,
+  Radio,
+  Text,
 } from '@mantine/core'
 import { useAtom, useAtomValue, useSetAtom } from 'jotai'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import {
   gameStateAtom,
   playerIdAtom,
   sessionNumberAtom,
   updateGameStateAtom,
+  demographicsAtom,
 } from '../state'
 import { v4 as uuidv4 } from 'uuid'
 import { IconSettings } from '@tabler/icons-react'
 import SettingsModal from './SettingsModal'
 
-const FirstTimeContent = ({ callback }) => {
+const TermsStep = ({ onNext }) => {
   const [accepted, setAccepted] = useState(false)
 
   return (
     <>
-      Welcome to this game! Our goal is to test the performance of humans versus
-      AI. The objective is simple: Try to find the shortest route that travels
-      to all locations.
+      This is an online game used for data collection in a research project at
+      the University of Padua, Italy and the University of Gothenburg, Sweden.
       <br></br>
       <br></br>
-      All locations are marked from A-J and randomly places, the red square is
-      your starting position. Click on a location to select it as the next
-      destination.
+      Your participation is entirely voluntary and takes about five minutes. You
+      may stop playing the game and leave any time you like. We will ask about
+      your age and sex and record your actions in the game. The data will be
+      collected and used in accordance with the GDPR regulation of the European
+      Union.
       <br></br>
       <br></br>
-      Please note that we will be recording
-      <ul>
-        <li>Your selections</li>
-        <li>length of your sessions</li>
-      </ul>
-      We only record your actions in the game, and nothing outside of it.
-      <br></br>
-      <br></br>
-      If you agree with these terms, let's get started! Good luck!
       <Group position="center">
         <Group>
           <Checkbox value={accepted} onChange={() => setAccepted(!accepted)} />I
-          agree
+          agree to these terms
         </Group>
       </Group>
       <Space h={16} />
       <Group position="center">
-        <Button disabled={!accepted} onClick={() => callback(true)}>
-          Start
+        <Button disabled={!accepted} onClick={() => onNext()}>
+          Continue
         </Button>
       </Group>
     </>
@@ -75,8 +71,65 @@ const ReturningPlayerContent = ({ callback }) => {
   )
 }
 
+const DemographicsStep = ({ onBack, onSubmit }) => {
+  const [demographics, setDemographics] = useAtom(demographicsAtom)
+  const [age, setAge] = useState(demographics?.age ?? '')
+  const [gender, setGender] = useState(demographics?.gender ?? '')
+
+  const canSubmit = useMemo(() => {
+    const n = Number(age)
+    return Number.isFinite(n) && n >= 5 && n <= 120 && !!gender
+  }, [age, gender])
+
+  return (
+    <>
+      <Space h={8} />
+      <Space h={16} />
+      <NumberInput
+        label="Age of player:"
+        placeholder="Enter your age"
+        min={5}
+        max={120}
+        value={age}
+        onChange={setAge}
+        withAsterisk
+      />
+      <Space h={12} />
+      <Radio.Group
+        label="Gender of player"
+        value={gender}
+        onChange={setGender}
+        withAsterisk
+      >
+        <Group mt="xs">
+          <Radio value="female" label="Female" />
+          <Radio value="male" label="Male" />
+          <Radio value="other" label="Other" />
+          <Radio value="prefer-not-to-say" label="Prefer not to say" />
+        </Group>
+      </Radio.Group>
+      <Space h={16} />
+      <Group position="apart">
+        <Button variant="subtle" onClick={onBack}>
+          Back
+        </Button>
+        <Button
+          disabled={!canSubmit}
+          onClick={() => {
+            setDemographics({ age: Number(age), gender })
+            onSubmit()
+          }}
+        >
+          Start
+        </Button>
+      </Group>
+    </>
+  )
+}
+
 const IntroductionModal = () => {
   const [settingsVisible, setSettingsVisible] = useState(false)
+  const [step, setStep] = useState('decide') // decide | terms | demographics
   const state = useAtomValue(gameStateAtom)
   const [playerId, setPlayerId] = useAtom(playerIdAtom)
   const setSessionNumber = useSetAtom(sessionNumberAtom)
@@ -87,7 +140,7 @@ const IntroductionModal = () => {
     setSessionNumber(0)
   }
 
-  const handleStart = (reset = false) => {
+  const startGame = (reset = false) => {
     if (reset) {
       setSessionNumber(0)
       setPlayerId(uuidv4())
@@ -107,23 +160,38 @@ const IntroductionModal = () => {
       >
         <Card>
           <Group>
-            <Title>Welcome!</Title>
+            <Title>Setup</Title>
             {/* <Button variant="subtle" onClick={() => setSettingsVisible(true)}>
               <IconSettings />
             </Button> */}
           </Group>
           {playerId == null ? (
-            <FirstTimeContent callback={handleStart} />
-          ) : (
+            step === 'terms' ? (
+              <DemographicsStep
+                onBack={() => setStep('decide')}
+                onSubmit={() => startGame(true)}
+              />
+            ) : (
+              <TermsStep onNext={() => setStep('terms')} />
+            )
+          ) : step === 'terms' ? (
+            <DemographicsStep
+              onBack={() => setStep('decide')}
+              onSubmit={() => startGame(true)}
+            />
+          ) : step === 'decide' ? (
             <ReturningPlayerContent
               callback={(isNewPlayer) => {
                 if (isNewPlayer) {
                   handleNewPlayer()
+                  setStep('terms')
                 } else {
-                  handleStart(false)
+                  startGame(false)
                 }
               }}
             />
+          ) : (
+            <TermsStep onNext={() => setStep('terms')} />
           )}
         </Card>
       </Modal>

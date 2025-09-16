@@ -92,6 +92,10 @@ const predefinedBoards = [
 export const playerIdAtom = atomWithStorage('playerId', null)
 export const selectedLocations = atom([])
 export const sessionNumberAtom = atomWithStorage('sessionNumber', 0)
+export const demographicsAtom = atomWithStorage('demographics', {
+  age: null,
+  gender: null,
+})
 
 export const settingsAtom = atomWithStorage('settings', {
   size: 8,

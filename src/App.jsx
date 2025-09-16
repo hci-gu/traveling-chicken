@@ -13,6 +13,7 @@ import {
 import CanvasHelper from './utils/CanvasHelper'
 import IntroductionModal from './components/IntroductionModal'
 import GameOverModal from './components/GameOverModal'
+import TrackGameSession from './effects/TrackGameSession'
 
 const Container = styled.div`
   width: 100%;
@@ -130,6 +131,7 @@ const App = () => {
       </Container>
       <DebugShowActions />
       <GenerateWorld />
+      <TrackGameSession />
       <IntroductionModal />
       <GameOverModal />
     </>
