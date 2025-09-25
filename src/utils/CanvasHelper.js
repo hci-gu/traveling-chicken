@@ -1,3 +1,5 @@
+import applePngUrl from '../assets/apple.png'
+
 const hexToRgb = (hex) => {
   if (!hex) return null
   let h = hex.replace('#', '')
@@ -20,6 +22,32 @@ class CanvasHelper {
   constructor(canvasRef) {
     this.canvasRef = canvasRef
     this.context = canvasRef.current.getContext('2d')
+    // Load apple image used for locations
+    this.appleImage = new Image()
+    this.appleImageLoaded = false
+    this.appleImage.onload = () => {
+      this.appleImageLoaded = true
+      // Redraw once the image is available (if we have previous draw args)
+      if (this._lastDrawArgs) {
+        const {
+          cells,
+          player,
+          settings,
+          hoveredLocation,
+          selectedLocations,
+          suppressLastHoverX,
+        } = this._lastDrawArgs
+        this.draw(
+          cells,
+          player,
+          settings,
+          hoveredLocation,
+          selectedLocations,
+          suppressLastHoverX
+        )
+      }
+    }
+    this.appleImage.src = applePngUrl
   }
 
   draw(
@@ -30,6 +58,15 @@ class CanvasHelper {
     selectedLocations,
     suppressLastHoverX
   ) {
+    // cache last args so we can redraw after async image load
+    this._lastDrawArgs = {
+      cells,
+      player,
+      settings,
+      hoveredLocation,
+      selectedLocations,
+      suppressLastHoverX,
+    }
     if (!cells.length || !cells[0].length) return
     const canvasSize = Math.min(window.innerHeight, window.innerWidth) - 32
     this.cellSize = Math.round(canvasSize / settings.size)
@@ -114,17 +151,23 @@ class CanvasHelper {
     for (let y = 0; y < size; y++) {
       for (let x = 0; x < size; x++) {
         if (cells[y][x].type === 'location') {
-          const cell = cells[y][x]
-          const rgb = hexToRgb(cell.color || '#6b7280') // fallback slate-500
-          const textCss = rgbToCss(rgb.r, rgb.g, rgb.b)
-
-          ctx.fillStyle = textCss
-          ctx.fillRect(
-            x * cellSize + 1,
-            y * cellSize + 1,
-            cellSize - 2,
-            cellSize - 2
-          )
+          // Draw apple image for location cells, with a small padding
+          const padding = Math.max(2, Math.floor(cellSize * 0.12))
+          const dx = x * cellSize + padding
+          const dy = y * cellSize + padding
+          const dw = cellSize - padding * 2
+          const dh = cellSize - padding * 2
+          if (this.appleImageLoaded) {
+            ctx.imageSmoothingEnabled = true
+            ctx.drawImage(this.appleImage, dx, dy, dw, dh)
+          } else {
+            // Fallback to colored square until image is ready
+            const cell = cells[y][x]
+            const rgb = hexToRgb(cell.color || '#6b7280') // fallback slate-500
+            const textCss = rgbToCss(rgb.r, rgb.g, rgb.b)
+            ctx.fillStyle = textCss
+            ctx.fillRect(dx, dy, dw, dh)
+          }
         }
       }
     }
@@ -157,11 +200,16 @@ class CanvasHelper {
     const y = pos.y * cellSize
     const ctx = this.context
 
+    const centerX = x + cellSize / 2
+    const centerY = y + cellSize / 2
+    const radius = Math.max(6, (cellSize / 2) * 0.7)
+
+    ctx.save()
     ctx.beginPath()
     ctx.fillStyle = '#B80C09'
-    ctx.beginPath()
-    ctx.roundRect(x + 1, y + 1, cellSize - 2, cellSize - 2, 4)
+    ctx.arc(centerX, centerY, radius, 0, Math.PI * 2)
     ctx.fill()
+    ctx.restore()
   }
 
   drawHoverCircle(cellX, cellY) {

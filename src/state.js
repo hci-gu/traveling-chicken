@@ -89,6 +89,7 @@ const predefinedBoards = [
   },
 ]
 
+export const introductionStepAtom = atom('terms') // decide | terms | demographics | howto
 export const playerIdAtom = atomWithStorage('playerId', null)
 export const selectedLocations = atom([])
 export const sessionNumberAtom = atomWithStorage('sessionNumber', 0)
@@ -297,3 +298,5 @@ export const generateWorldAtom = atom(null, (get, set, _) => {
 
   set(worldAtom, cells)
 })
+
+export const resultsAtom = atom([])

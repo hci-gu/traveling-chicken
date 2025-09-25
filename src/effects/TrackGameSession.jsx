@@ -10,6 +10,8 @@ import {
   settingsAtom,
   worldAtom,
   updateGameStateAtom,
+  demographicsAtom,
+  resultsAtom,
 } from '../state'
 import * as analytics from '../utils/analytics'
 
@@ -25,6 +27,8 @@ const TrackGameSession = () => {
   const setWorld = useSetAtom(worldAtom)
   const setPlayer = useSetAtom(playerAtom)
   const setGameState = useSetAtom(updateGameStateAtom)
+  const demographics = useAtomValue(demographicsAtom)
+  const setResults = useSetAtom(resultsAtom)
 
   useEffect(() => {
     if (state === 'GAME_OVER') {
@@ -51,16 +55,11 @@ const TrackGameSession = () => {
           distance,
           settings,
           sessionNumber,
+          demographics,
+          device: analytics.getDeviceInfo(),
         })
-        // Clear actions after tracking
-        const nextActions = []
-
-        // If the user has completed the 6 predefined boards (sessionNumber >= 7)
-        // we now show a thank-you message in the GameOverModal instead of
-        // instantly resetting progress here. Reset is handled by the modal's
-        // Restart button for better UX.
-
-        return nextActions
+        setResults((r) => [...r, distance])
+        return []
       })
     }
   }, [state, settings, playerId])
